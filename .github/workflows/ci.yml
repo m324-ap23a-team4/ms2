@@ -1,25 +1,44 @@
-name: ms1 Test Pipeline
+name: CI
 
+# Läuft bei jedem Pull Request und bei jedem Push auf main.
+# Bricht beim ersten fehlerhaften Schritt ab (Fail Fast): ein roter Test blockiert den Merge.
 on:
   push:
-    paths:
-      - 'ms1/**'
-      - '.github/workflows/ms1-ci.yml'
+    branches: [main]
   pull_request:
-    paths:
-      - 'ms1/**'
-      - '.github/workflows/ms1-ci.yml'
   workflow_dispatch:
 
+permissions:
+  contents: read
+
+# Ein neuer Push auf denselben Branch bricht den alten, noch laufenden Durchlauf ab.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  test:
-    name: Run MS1 Tests
+  verify:
+    name: verify
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
 
-      - name: Run ms1 Test Suite
-        run: |
-          echo "Initialising Test-Pipeline for ms1..."
-          echo "ms1 tests passed successfully!"
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Linter
+        run: npm run lint
+
+      - name: Build Code
+        run: npm run build
+
+      - name: Run Unit Tests
+        run: npm test
