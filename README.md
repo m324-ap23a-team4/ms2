@@ -19,4 +19,24 @@ npm run dev
 npm test
 ```
 
-Die Tests benötigen keine laufende Datenbank und keinen laufenden MS1-Service.
+Die Unit-Tests (`npm test`) benötigen keine laufende Datenbank und keinen laufenden MS1-Service.
+
+## Integrationstests
+
+`npm run test:integration` testet MS2 mit einem echt laufenden MS1 und einer
+echten PostgreSQL-16-Datenbank (Ordner `test-integration/`). Jeder Lauf
+verwendet ein eigenes Schema und räumt danach auf.
+
+```bash
+docker run -d --name it-db-ms1 -p 5433:5432 -e POSTGRES_PASSWORD=postgres postgres:16-alpine
+docker run -d --name it-db-ms2 -p 5434:5432 -e POSTGRES_PASSWORD=postgres postgres:16-alpine
+# im ms1-Repo: MS1 starten
+DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres PORT=3001 npm run dev
+# im ms2-Repo
+npm run test:integration
+```
+
+`TEST_DATABASE_URL` (Standard: `postgres://postgres:postgres@localhost:5434/postgres`)
+und `MS1_URL` (Standard: `http://localhost:3001`) überschreiben die Verbindungen.
+In GitHub Actions baut und startet der Workflow `integration.yml` MS1 selbst.
+Details: [team/docs/p3-ci-artefakte.md](https://github.com/m324-ap23a-team4/team/blob/main/docs/p3-ci-artefakte.md).
