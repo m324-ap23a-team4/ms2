@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import express, { type ErrorRequestHandler } from 'express';
 import { isCalendarDate } from './date';
+import { createObservability, type RequestLogger } from './observability';
 
 export interface Immobilie {
   id: string;
@@ -16,10 +17,15 @@ interface ImmobilienDependencies {
   insert(immobilie: Immobilie): Promise<void>;
   ms1Url: string;
   request?: typeof fetch;
+  /** Ziel für die JSON-Request-Logs (Standard: stdout). Tests übergeben einen Sammler. */
+  log?: RequestLogger;
 }
 
-export function createApp({ insert, ms1Url, request = fetch }: ImmobilienDependencies) {
+export function createApp({ insert, ms1Url, request = fetch, log }: ImmobilienDependencies) {
   const app = express();
+  const observability = createObservability('ms2', log);
+  app.use(observability.middleware);
+  app.get('/metrics', observability.metricsHandler);
 
   app.get('/health', (_req, res) => {
     res.json({ status: 'ok', service: 'ms2' });
