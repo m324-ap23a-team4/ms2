@@ -2,8 +2,8 @@
 
 Dieser Service ist für die Verwaltung der Immobilien zuständig (Projekt 5: Immobilienplattform).
 
-- **Verantwortung Phase A:** Teilgruppe A (Dev)
-- **Verantwortung Phase B:** Teilgruppe B (Ops)
+- **Entwicklung (Dev):** Service-Code, Unit-Tests und Dockerfile
+- **Betrieb (Ops):** Docker Compose, Deployment und Betriebsdokumentation
 
 ## Lokal ausführen
 
