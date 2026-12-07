@@ -22,7 +22,12 @@ export function createApp({ insert, ms1Url, request = fetch }: ImmobilienDepende
   const app = express();
 
   app.get('/health', (_req, res) => {
-    res.json({ status: 'ok', service: 'ms2' });
+    res.json({
+      status: 'ok',
+      service: 'ms2',
+      // Laufende Artefakt-Version (sha-<7>), im Image gesetzt oder von docker-compose.prod.yml überschrieben
+      version: process.env.APP_VERSION || 'dev',
+    });
   });
 
   app.post('/immobilien', express.json(), async (req, res) => {
