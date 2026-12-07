@@ -40,3 +40,17 @@ npm run test:integration
 und `MS1_URL` (Standard: `http://localhost:3001`) überschreiben die Verbindungen.
 In GitHub Actions baut und startet der Workflow `integration.yml` MS1 selbst.
 Details: [team/docs/p3-ci-artefakte.md](https://github.com/m324-ap23a-team4/team/blob/main/docs/p3-ci-artefakte.md).
+
+## Health-Check und Version
+
+`GET /health` liefert den Zustand des Service und die laufende Artefakt-Version:
+
+```json
+{ "status": "ok", "service": "ms2", "version": "sha-a1b2c3d" }
+```
+
+`version` kommt aus der Umgebungsvariable `APP_VERSION`. Die CI setzt sie beim
+Image-Build auf den Tag `sha-<7>`, `docker-compose.prod.yml` im Repo `infra`
+setzt sie beim Deployment auf den ausgerollten Tag. Lokal ohne `APP_VERSION`
+steht dort `dev`. Der Smoke-Test (`infra/scripts/smoke-test.sh`) vergleicht
+diesen Wert nach jedem Deployment und Rollback mit dem erwarteten Tag.
