@@ -1,0 +1,97 @@
+name: Integrationstests
+
+# Integrationstests MS2 -> MS1 mit echten Datenbanken (team#15).
+# - db-ms1 und db-ms2 sind getrennte Postgres-Instanzen (Database-per-Service).
+# - MS1 wird aus seinem Repo (main) gebaut und gestartet; MS2 ruft es echt per HTTP auf.
+# Bewusst eine eigene Datei neben ci.yml: Unit-Tests (npm test) bleiben ohne Abhängigkeiten.
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: integration-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  integration:
+    name: integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    services:
+      db-ms1:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      db-ms2:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5434:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5434/postgres
+      MS1_URL: http://localhost:3001
+
+    steps:
+      - name: Checkout MS2
+        uses: actions/checkout@v4
+
+      - name: Checkout MS1 (main)
+        uses: actions/checkout@v4
+        with:
+          repository: m324-ap23a-team4/ms1
+          ref: main
+          path: .ms1
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            .ms1/package-lock.json
+
+      - name: Build and start MS1
+        working-directory: .ms1
+        env:
+          DATABASE_URL: postgres://postgres:postgres@localhost:5433/postgres
+          PORT: 3001
+        run: |
+          npm ci
+          npm run build
+          nohup node dist/server.js > ms1.log 2>&1 &
+          for i in $(seq 1 30); do
+            curl -sf http://localhost:3001/health && exit 0
+            sleep 1
+          done
+          echo "MS1 ist nicht gestartet:"; cat ms1.log; exit 1
+
+      - name: Install Dependencies
+        run: npm ci
+
+      - name: Run Integration Tests (MS2 -> MS1 + PostgreSQL)
+        run: npm run test:integration
+
+      - name: Show MS1 log
+        if: failure()
+        run: cat .ms1/ms1.log || true
